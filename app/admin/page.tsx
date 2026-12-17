@@ -17,6 +17,7 @@ import {
   serverTimestamp,
   Timestamp,
   updateDoc,
+  deleteField,
 } from "firebase/firestore";
 
 import { auth, db } from "@/lib/firebase";
@@ -32,6 +33,7 @@ type Fine = {
   reason: string;
   amount: number;
   createdAt?: Timestamp | null;
+  paidAt?: Timestamp | null;
 };
 
 type FineOption = {
@@ -123,6 +125,7 @@ export default function AdminPage() {
           reason: String(data.reason ?? ""),
           amount: Number(data.amount ?? 0),
           createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
+          paidAt: data.paidAt instanceof Timestamp ? data.paidAt : null,
         };
       });
 
@@ -299,6 +302,16 @@ export default function AdminPage() {
     setEditReason("");
     setEditAmount("");
     setEditMessage("");
+  };
+
+  const handleToggleFinePaid = async (fine: Fine) => {
+    try {
+      await updateDoc(doc(db, "fines", fine.id), {
+        paidAt: fine.paidAt ? deleteField() : serverTimestamp(),
+      });
+    } catch {
+      setFineMessage("Sakon maksutilan päivittäminen epäonnistui.");
+    }
   };
 
   const handleDeleteFine = async (fineId: string) => {
@@ -494,11 +507,20 @@ export default function AdminPage() {
                       <div key={fine.id} className="py-3">
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm text-gray-200">{fine.reason}</p>
-                            <p className="mt-1 text-xs text-gray-600">{getFineDate(fine)}</p>
+                            <p className={`truncate text-sm ${fine.paidAt ? "text-gray-500 line-through" : "text-gray-200"}`}>{fine.reason}</p>
+                            <p className="mt-1 text-xs text-gray-600">
+                              {getFineDate(fine)}{fine.paidAt ? " · Maksettu" : " · Avoin"}
+                            </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-3">
-                            <span className="font-semibold text-[#F5A400]">{fine.amount} €</span>
+                            <span className={`font-semibold ${fine.paidAt ? "text-gray-500" : "text-[#F5A400]"}`}>{fine.amount} €</span>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleFinePaid(fine)}
+                              className={`cursor-pointer text-sm transition ${fine.paidAt ? "text-gray-400 hover:text-white" : "text-[#35B66B] hover:text-[#62D98F]"}`}
+                            >
+                              {fine.paidAt ? "Palauta avoimeksi" : "Kuittaa maksetuksi"}
+                            </button>
                             <button type="button" onClick={() => editingFineId === fine.id ? handleCancelEdit() : handleEditFine(fine)} className="cursor-pointer text-sm text-[#35B66B] transition hover:text-[#62D98F]">
                               {editingFineId === fine.id ? "Sulje" : "Muokkaa"}
                             </button>
@@ -551,8 +573,8 @@ export default function AdminPage() {
                   <div className="divide-y divide-[#1C2A21] px-4">
                     {unknownPlayerFines.map((fine) => (
                       <div key={fine.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                        <div><p className="text-sm text-gray-200">{fine.reason}</p><p className="mt-1 text-xs text-gray-600">{getFineDate(fine)}</p></div>
-                        <div className="flex items-center gap-3"><span className="font-semibold text-[#F5A400]">{fine.amount} €</span><button type="button" onClick={() => handleDeleteFine(fine.id)} className="cursor-pointer text-sm text-red-400 hover:text-red-300">Poista</button></div>
+                        <div><p className={`text-sm ${fine.paidAt ? "text-gray-500 line-through" : "text-gray-200"}`}>{fine.reason}</p><p className="mt-1 text-xs text-gray-600">{getFineDate(fine)}{fine.paidAt ? " · Maksettu" : " · Avoin"}</p></div>
+                        <div className="flex items-center gap-3"><span className={`font-semibold ${fine.paidAt ? "text-gray-500" : "text-[#F5A400]"}`}>{fine.amount} €</span><button type="button" onClick={() => handleToggleFinePaid(fine)} className="cursor-pointer text-sm text-[#35B66B] hover:text-[#62D98F]">{fine.paidAt ? "Palauta avoimeksi" : "Kuittaa maksetuksi"}</button><button type="button" onClick={() => handleDeleteFine(fine.id)} className="cursor-pointer text-sm text-red-400 hover:text-red-300">Poista</button></div>
                       </div>
                     ))}
                   </div>
